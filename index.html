@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MindAR GLB</title>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: sans-serif;
+        }
+
+        #status {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            z-index: 20;
+            padding: 8px 10px;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.75);
+            border-radius: 6px;
+            font-size: 12px;
+            line-height: 1.35;
+            max-width: 92vw;
+            white-space: pre-wrap;
+        }
+    </style>
+    <script>
+        AFRAME.registerComponent("fit-model", {
+            schema: { size: { type: "number", default: 0.35 } },
+            init: function () {
+                this.el.addEventListener("model-loaded", () => {
+                    const mesh = this.el.getObject3D("mesh");
+                    if (!mesh) return;
+
+                    const box = new THREE.Box3().setFromObject(mesh);
+                    const size = box.getSize(new THREE.Vector3());
+                    const center = box.getCenter(new THREE.Vector3());
+                    const maxDim = Math.max(size.x, size.y, size.z);
+                    if (!maxDim || !Number.isFinite(maxDim)) return;
+
+                    const scale = this.data.size / maxDim;
+                    mesh.scale.set(scale, scale, scale);
+                    mesh.position.sub(center.multiplyScalar(scale));
+                });
+            }
+        });
+
+        window.addEventListener("DOMContentLoaded", () => {
+            const statusEl = document.getElementById("status");
+            const targetEl = document.getElementById("target0");
+            const modelEl = document.getElementById("model1");
+
+            const print = (line) => {
+                statusEl.textContent = `${line}\n${statusEl.textContent}`;
+            };
+
+            targetEl.addEventListener("targetFound", () => print("target 0 detectado"));
+            targetEl.addEventListener("targetLost", () => print("target 0 perdido"));
+            modelEl.addEventListener("model-loaded", () => print("GLB cargado correctamente"));
+            modelEl.addEventListener("model-error", (evt) => {
+                const detail = evt && evt.detail && evt.detail.src ? evt.detail.src : "sin detalle";
+                print(`Error cargando GLB: ${detail}`);
+            });
+        });
+    </script>
+</head>
+<body>
+    <div id="status">Iniciando...</div>
+    <a-scene mindar-image="imageTargetSrc: ./targets2.mind;" color-space="sRGB"
+        renderer="colorManagement: true, physicallyCorrectLights" vr-mode-ui="enabled: false"
+        device-orientation-permission-ui="enabled: false">
+        <a-assets>
+            <img id="card" src="./ar-marker.jpg" alt="Marker" />
+            <a-asset-item id="modelo1" src="./models/canon.glb"></a-asset-item>
+        </a-assets>
+
+        <a-entity light="type: ambient; intensity: 1"></a-entity>
+        <a-entity light="type: directional; intensity: 0.9" position="0 1 1"></a-entity>
+
+        <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+        <a-entity id="target0" mindar-image-target="targetIndex: 0">
+            <a-plane src="#card" opacity="0.85" position="0 0 0" height="0.552" width="1" rotation="0 0 0"></a-plane>
+            <a-gltf-model id="model1" rotation="0 0 0" position="0 0 0.1" scale="1 1 1" src="#modelo1" fit-model="size: 0.35"
+                animation="property: position; to: 0 0.1 0.1; dur: 1000; easing: easeInOutQuad; loop: true; dir: alternate">
+            </a-gltf-model>
+        </a-entity>
+    </a-scene>
+</body>
+</html>
